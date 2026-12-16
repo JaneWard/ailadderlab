@@ -288,7 +288,11 @@ app.post('/api/setup/save', rateLimit(6, 60_000), async (req, res) => {
       const amount = f.PRICE_AMOUNT !== undefined && f.PRICE_AMOUNT !== '' ? Number(f.PRICE_AMOUNT) : Number(cfg('PRICE_AMOUNT'));
       const interval = ['month', 'year', 'once'].includes(f.PRICE_INTERVAL) ? f.PRICE_INTERVAL : (cfg('PRICE_INTERVAL') || 'month');
       if (amount >= 1 && amount <= 10000) {
-        const changed = !cfg('STRIPE_PRICE_ID') || String(amount) !== cfg('PRICE_AMOUNT') || interval !== cfg('PRICE_INTERVAL');
+        let changed = !cfg('STRIPE_PRICE_ID') || String(amount) !== cfg('PRICE_AMOUNT') || interval !== cfg('PRICE_INTERVAL');
+        if (!changed) {
+          // older prices were made without "tax included": replace them so the customer pays exactly the listed price
+          try { const old = await s.prices.retrieve(cfg('STRIPE_PRICE_ID')); if (old.tax_behavior !== 'inclusive') changed = true; } catch { changed = true; }
+        }
         if (changed) {
           const price = await s.prices.create({
             product: cfg('STRIPE_PRODUCT_ID'),
