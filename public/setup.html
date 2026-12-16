@@ -71,6 +71,7 @@ legend{font-family:"Space Grotesk",sans-serif;font-size:24px;font-weight:700;pad
 
     <fieldset>
       <legend>4. Stripe</legend>
+      <label style="display:flex;gap:12px;align-items:flex-start;font-weight:400;font-size:15px"><input id="MANAGED_PAYMENTS" type="checkbox" checked style="width:22px;height:22px;flex:none;margin-top:2px"> <span><b>Let Stripe handle worldwide tax, fraud and disputes</b> (Managed Payments, extra 3.5% per sale). Customers see "Sold through Link" and manage their subscription at link.com.</span></label>
       <label>Stripe secret key <span class="saved" id="skSaved"></span><input id="stripe_key" type="password" placeholder="sk_test_… or sk_live_…" autocomplete="off"></label>
       <p class="lead">Start with your <b>test</b> key (sk_test_…) and buy with card 4242 4242 4242 4242. When that works, come back and paste your <b>live</b> key (sk_live_…). Your product, price and webhook are created in Stripe for you.</p>
     </fieldset>
@@ -88,6 +89,7 @@ let CODE='';
 const post=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong.');return j};
 function show(s){
   for(const k of FIELDS)if(s[k]!==undefined&&s[k]!=='')$(k).value=s[k];
+  $('MANAGED_PAYMENTS').checked=s.MANAGED_PAYMENTS!=='0';
   $('aiSaved').textContent=s.ai_key?'('+s.ai_key+')':'';
   $('skSaved').textContent=s.stripe_key?'('+s.stripe_key+', '+s.stripe_mode+' mode)':'';
   $('pAi').textContent=s.ready.ai?'AI: on':'AI: sample text';$('pAi').classList.toggle('on',s.ready.ai);
@@ -100,7 +102,7 @@ $('lock').addEventListener('submit',async e=>{
 });
 $('f').addEventListener('submit',async e=>{
   e.preventDefault();$('save').disabled=true;$('st').textContent='Saving and checking… this can take 20 seconds.';$('log').innerHTML='';
-  const fields={};for(const k of FIELDS)fields[k]=$(k).value;fields.ai_key=$('ai_key').value;fields.stripe_key=$('stripe_key').value;
+  const fields={};for(const k of FIELDS)fields[k]=$(k).value;fields.ai_key=$('ai_key').value;fields.MANAGED_PAYMENTS=$('MANAGED_PAYMENTS').checked;fields.stripe_key=$('stripe_key').value;
   try{const j=await post('/api/setup/save',{code:CODE,fields});
     for(const l of j.log){const li=document.createElement('li');li.className=l.ok?'ok':'bad';li.textContent=l.msg;$('log').appendChild(li)}
     show(j.status);$('ai_key').value='';$('stripe_key').value='';$('st').textContent='Done. Results below.';

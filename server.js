@@ -13,13 +13,17 @@ const PORT = process.env.PORT || 3000;
 const dailyLimit = () => Number(cfg('DAILY_LIMIT') || 20);
 const appName = () => cfg('APP_NAME');
 const mockAi = () => cfg('MOCK_AI') === '1';
+// Managed Payments (Stripe as merchant of record) needs a recent Stripe API version.
+const STRIPE_API_VERSION = '2026-04-22.dahlia';
+const managed = () => cfg('MANAGED_PAYMENTS') !== '0';
+const TAX_CODE = 'txcd_10105002'; // AI as a Service, cloud based, business use (eligible for Managed Payments)
 
 // Stripe client, rebuilt whenever the saved key changes.
 let _stripe = null, _stripeKey = '';
 function stripe() {
   const k = cfg('STRIPE_SECRET_KEY');
   if (!k) return null;
-  if (k !== _stripeKey) { _stripe = new Stripe(k); _stripeKey = k; }
+  if (k !== _stripeKey) { _stripe = new Stripe(k, { apiVersion: STRIPE_API_VERSION }); _stripeKey = k; }
   return _stripe;
 }
 
@@ -42,7 +46,7 @@ app.post('/stripe/webhook', express.raw({ type: 'application/json' }), async (re
     switch (event.type) {
       case 'checkout.session.completed':
         if (o.payment_status === 'paid' || o.mode === 'subscription') {
-          createLicence({ email: o.customer_details?.email, customer: o.customer, subscription: o.subscription, session: o.id });
+          createLicence({ email: o.customer_details?.email, customer: o.customer || o.customer_account, subscription: o.subscription, session: o.id });
         }
         break;
       case 'customer.subscription.deleted':
@@ -95,7 +99,9 @@ app.post('/api/checkout', rateLimit(10, 60_000), async (req, res) => {
       mode: price.recurring ? 'subscription' : 'payment',
       line_items: [{ price: price.id, quantity: 1 }],
       allow_promotion_codes: true,
-      custom_text: { submit: { message: `By paying you agree to our Terms (${B}/terms) and Refund policy (${B}/refunds).` } },
+      ...(managed()
+        ? { managed_payments: { enabled: true } }
+        : { custom_text: { submit: { message: `By paying you agree to our Terms (${B}/terms) and Refund policy (${B}/refunds).` } } }),
       success_url: `${B}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${B}/`,
     });
@@ -114,7 +120,7 @@ app.get('/api/session-key', rateLimit(20, 60_000), async (req, res) => {
     const cs = await s.checkout.sessions.retrieve(String(req.query.session_id || ''));
     const paid = cs.payment_status === 'paid' || (cs.mode === 'subscription' && cs.status === 'complete');
     if (!paid) return res.status(402).json({ error: 'Payment not complete yet.' });
-    const lic = createLicence({ email: cs.customer_details?.email, customer: cs.customer, subscription: cs.subscription, session: cs.id });
+    const lic = createLicence({ email: cs.customer_details?.email, customer: cs.customer || cs.customer_account, subscription: cs.subscription, session: cs.id });
     res.json({ key: lic.key, email: lic.email });
   } catch (e) {
     res.status(404).json({ error: 'We could not find that purchase.' });
@@ -125,7 +131,10 @@ app.get('/api/session-key', rateLimit(20, 60_000), async (req, res) => {
 app.post('/api/portal', rateLimit(10, 60_000), async (req, res) => {
   const s = stripe();
   const lic = getLicence(req.body?.key);
-  if (!s || !lic?.stripe_customer) return res.status(404).json({ error: 'No subscription found for this key.' });
+  if (!lic) return res.status(404).json({ error: 'That key was not found.' });
+  // With Managed Payments, customers manage or cancel through Link, Stripe's checkout account.
+  if (managed()) return res.json({ url: 'https://link.com' });
+  if (!s || !lic.stripe_customer) return res.status(404).json({ error: 'No subscription found for this key.' });
   try {
     const p = await s.billingPortal.sessions.create({
       customer: lic.stripe_customer,
@@ -192,6 +201,7 @@ function setupStatus() {
     REFUND_DAYS: cfg('REFUND_DAYS'), DAILY_LIMIT: cfg('DAILY_LIMIT'),
     PRICE_AMOUNT: cfg('PRICE_AMOUNT'), PRICE_INTERVAL: cfg('PRICE_INTERVAL') || 'month',
     AI_PROVIDER: cfg('AI_PROVIDER'),
+    MANAGED_PAYMENTS: managed() ? '1' : '0',
     ai_key: mask(cfg('AI_PROVIDER') === 'openai' ? cfg('OPENAI_API_KEY') : cfg('ANTHROPIC_API_KEY')),
     stripe_key: mask(sk),
     stripe_mode: sk ? (sk.includes('_test_') ? 'test' : 'live') : '',
@@ -229,6 +239,7 @@ app.post('/api/setup/save', rateLimit(6, 60_000), async (req, res) => {
   if (f.REFUND_DAYS) patch.REFUND_DAYS = String(Math.max(0, Math.min(90, parseInt(f.REFUND_DAYS, 10) || 14)));
   if (f.DAILY_LIMIT) patch.DAILY_LIMIT = String(Math.max(1, Math.min(500, parseInt(f.DAILY_LIMIT, 10) || 20)));
   if (f.AI_PROVIDER === 'openai' || f.AI_PROVIDER === 'anthropic') patch.AI_PROVIDER = f.AI_PROVIDER;
+  if ('MANAGED_PAYMENTS' in f) patch.MANAGED_PAYMENTS = f.MANAGED_PAYMENTS ? '1' : '0';
   const aiKey = clean(f.ai_key, 300);
   if (aiKey) patch[(patch.AI_PROVIDER || cfg('AI_PROVIDER')) === 'openai' ? 'OPENAI_API_KEY' : 'ANTHROPIC_API_KEY'] = aiKey;
   const newStripeKey = clean(f.stripe_key, 300);
@@ -264,10 +275,15 @@ app.post('/api/setup/save', rateLimit(6, 60_000), async (req, res) => {
 
       const B = baseUrl();
       if (!cfg('STRIPE_PRODUCT_ID')) {
-        const p = await s.products.create({ name: appName(), url: B });
+        const p = await s.products.create({ name: appName(), url: B, tax_code: TAX_CODE });
         saveSettings({ STRIPE_PRODUCT_ID: p.id });
         log.push({ ok: true, msg: 'Created your product in Stripe.' });
+      } else {
+        try { await s.products.update(cfg('STRIPE_PRODUCT_ID'), { tax_code: TAX_CODE }); } catch {}
       }
+      log.push({ ok: true, msg: managed()
+        ? 'Stripe handles worldwide tax for you (Managed Payments). Make sure it is switched on in Stripe: Settings → Managed Payments.'
+        : 'Managed Payments is off: you handle tax yourself.' });
 
       const amount = f.PRICE_AMOUNT !== undefined && f.PRICE_AMOUNT !== '' ? Number(f.PRICE_AMOUNT) : Number(cfg('PRICE_AMOUNT'));
       const interval = ['month', 'year', 'once'].includes(f.PRICE_INTERVAL) ? f.PRICE_INTERVAL : (cfg('PRICE_INTERVAL') || 'month');
@@ -278,6 +294,7 @@ app.post('/api/setup/save', rateLimit(6, 60_000), async (req, res) => {
             product: cfg('STRIPE_PRODUCT_ID'),
             currency: 'aud',
             unit_amount: Math.round(amount * 100),
+            tax_behavior: 'inclusive',
             ...(interval === 'once' ? {} : { recurring: { interval } }),
           });
           if (cfg('STRIPE_PRICE_ID')) { try { await s.prices.update(cfg('STRIPE_PRICE_ID'), { active: false }); } catch {} }
@@ -294,6 +311,7 @@ app.post('/api/setup/save', rateLimit(6, 60_000), async (req, res) => {
         } else {
           const wh = await s.webhookEndpoints.create({
             url: `${B}/stripe/webhook`,
+            api_version: STRIPE_API_VERSION,
             enabled_events: ['checkout.session.completed', 'customer.subscription.updated', 'customer.subscription.deleted'],
             description: `${appName()} licence keys`,
           });
