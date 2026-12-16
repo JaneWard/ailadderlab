@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Setup · {app}</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<style>
+.box{max-width:720px;margin:0 auto;padding:32px 16px 60px;display:grid;gap:22px}
+fieldset{border:0;border-top:2px solid var(--ink);padding:16px 0 0;margin:0;display:grid;gap:14px}
+legend{font-family:"Space Grotesk",sans-serif;font-size:24px;font-weight:700;padding:0 0 4px}
+.saved{font-size:13px;color:#1b9e5a;font-weight:600}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.log li{padding:12px 14px;border-radius:10px;background:var(--card)}
+.log li.ok::before{content:"✓ ";color:#1b9e5a;font-weight:700}
+.log li.bad{background:#fde8e8;color:#7a1010}.log li.bad::before{content:"! ";font-weight:700}
+.pill{display:inline-block;padding:4px 10px;border-radius:99px;font-size:13px;font-weight:600;background:var(--card)}
+.pill.on{background:var(--mint);color:#0b0b0b}
+.lead{font-size:14px;color:var(--mute);margin:0}
+</style>
+</head>
+<body>
+<main class="box">
+  <div>
+    <h1 style="font-size:40px">Owner setup</h1>
+    <p class="lead">Only you can use this page. It's locked with a code you make in the server console.</p>
+  </div>
+
+  <form id="lock" class="side" style="padding:0">
+    <label>Setup code <input id="code" placeholder="ABCD-1234" autocomplete="off" autocapitalize="characters"></label>
+    <button class="go" type="submit">Unlock</button>
+    <p class="status" id="lst" aria-live="polite"></p>
+    <p class="hint">No code? In the server console type <b>bash ailadderlab/setup-code.sh</b></p>
+  </form>
+
+  <form id="f" hidden style="display:grid;gap:26px">
+    <p><span class="pill" id="pAi">AI: sample text</span> <span class="pill" id="pPay">Payments: off</span></p>
+
+    <fieldset>
+      <legend>1. Your business</legend>
+      <label>Business or trading name <input id="BUSINESS_NAME" placeholder="e.g. Jane Ward Digital"></label>
+      <label>ABN (optional) <input id="ABN" inputmode="numeric"></label>
+      <label>Support email <input id="CONTACT_EMAIL" type="email" placeholder="support@ailadderlab.com"></label>
+      <div class="row">
+        <label>Money-back guarantee (days) <input id="REFUND_DAYS" type="number" min="0" max="90"></label>
+        <label>Generations per customer per day <input id="DAILY_LIMIT" type="number" min="1" max="500"></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>2. Your price</legend>
+      <div class="row">
+        <label>Price in AUD (GST included) <input id="PRICE_AMOUNT" type="number" min="1" step="0.01" placeholder="19"></label>
+        <label>Billing
+          <select id="PRICE_INTERVAL"><option value="month">Every month</option><option value="year">Every year</option><option value="once">One-off payment</option></select>
+        </label>
+      </div>
+      <p class="lead">Changing the price only affects new customers.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>3. AI writer</legend>
+      <label>Provider
+        <select id="AI_PROVIDER"><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI (ChatGPT)</option></select>
+      </label>
+      <label>API key <span class="saved" id="aiSaved"></span><input id="ai_key" type="password" placeholder="Paste your key here" autocomplete="off"></label>
+      <p class="lead">Leave blank to keep the saved key.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>4. Stripe</legend>
+      <label>Stripe secret key <span class="saved" id="skSaved"></span><input id="stripe_key" type="password" placeholder="sk_test_… or sk_live_…" autocomplete="off"></label>
+      <p class="lead">Start with your <b>test</b> key (sk_test_…) and buy with card 4242 4242 4242 4242. When that works, come back and paste your <b>live</b> key (sk_live_…). Your product, price and webhook are created in Stripe for you.</p>
+    </fieldset>
+
+    <button class="go" id="save" type="submit">Save and check everything</button>
+    <p class="status" id="st" aria-live="polite"></p>
+    <ul class="log" id="log"></ul>
+  </form>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const FIELDS=['BUSINESS_NAME','ABN','CONTACT_EMAIL','REFUND_DAYS','DAILY_LIMIT','PRICE_AMOUNT','PRICE_INTERVAL','AI_PROVIDER'];
+let CODE='';
+const post=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong.');return j};
+function show(s){
+  for(const k of FIELDS)if(s[k]!==undefined&&s[k]!=='')$(k).value=s[k];
+  $('aiSaved').textContent=s.ai_key?'('+s.ai_key+')':'';
+  $('skSaved').textContent=s.stripe_key?'('+s.stripe_key+', '+s.stripe_mode+' mode)':'';
+  $('pAi').textContent=s.ready.ai?'AI: on':'AI: sample text';$('pAi').classList.toggle('on',s.ready.ai);
+  $('pPay').textContent=s.ready.payments?('Payments: on ('+s.stripe_mode+')'):'Payments: off';$('pPay').classList.toggle('on',s.ready.payments);
+}
+$('lock').addEventListener('submit',async e=>{
+  e.preventDefault();$('lst').textContent='Checking…';
+  try{const s=await post('/api/setup/status',{code:$('code').value});CODE=$('code').value;show(s);$('lock').hidden=true;$('f').hidden=false;$('lst').textContent=''}
+  catch(err){$('lst').textContent=err.message}
+});
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();$('save').disabled=true;$('st').textContent='Saving and checking… this can take 20 seconds.';$('log').innerHTML='';
+  const fields={};for(const k of FIELDS)fields[k]=$(k).value;fields.ai_key=$('ai_key').value;fields.stripe_key=$('stripe_key').value;
+  try{const j=await post('/api/setup/save',{code:CODE,fields});
+    for(const l of j.log){const li=document.createElement('li');li.className=l.ok?'ok':'bad';li.textContent=l.msg;$('log').appendChild(li)}
+    show(j.status);$('ai_key').value='';$('stripe_key').value='';$('st').textContent='Done. Results below.';
+  }catch(err){$('st').textContent=err.message}
+  finally{$('save').disabled=false}
+});
+}
+</script>
+</body>
+</html>

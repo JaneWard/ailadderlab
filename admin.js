@@ -5,9 +5,13 @@
 //   npm run key -- enable  LL-XXXX-XXXX-XXXX
 import 'dotenv/config';
 import { db, createLicence, setActiveByKey } from './db.js';
+import { newSetupCode } from './config.js';
 
 const [cmd, a, b] = process.argv.slice(2);
-if (cmd === 'create') {
+if (cmd === 'setup-code') {
+  const c = newSetupCode();
+  console.log('\n  Your setup code is:  ' + c.slice(0, 4) + '-' + c.slice(4) + '\n  It works for 3 hours. Go to your website /setup and type it in.\n');
+} else if (cmd === 'create') {
   const l = createLicence({ email: a || null, note: b || 'manual' });
   console.log(`Created key ${l.key}${l.email ? ' for ' + l.email : ''}`);
 } else if (cmd === 'list') {
@@ -16,5 +20,5 @@ if (cmd === 'create') {
   const r = setActiveByKey(String(a).toUpperCase(), cmd === 'enable');
   console.log(r.changes ? `${cmd}d ${a}` : 'Key not found');
 } else {
-  console.log('Commands: create [email] [note] | list | disable KEY | enable KEY');
+  console.log('Commands: setup-code | create [email] [note] | list | disable KEY | enable KEY');
 }

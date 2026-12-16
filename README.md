@@ -8,6 +8,23 @@ AI Ladder Lab is your own content tool that you sell. Customers pay through Stri
 - AI: each generation costs a few cents. With the default cap of 20 a day, even your heaviest user stays well under the price.
 - Stripe: their normal card fee for each sale
 
+
+## The easy way: the /setup page
+
+You don't need to edit `.env` by hand. In the server console type:
+
+```
+bash ailadderlab/setup-code.sh
+```
+
+It prints a code like `ABCD-1234` (valid for 3 hours). Go to **https://ailadderlab.com/setup**, enter the code, and fill in your business details, price, AI key and Stripe key. Press **Save and check everything**. It tests your AI key, then creates your Stripe product, price, webhook and customer cancel page for you.
+
+Start with your Stripe **test** key and buy with card 4242 4242 4242 4242. When that works, get a new setup code, go back to /setup and paste your **live** key.
+
+To give someone a free key: `bash ailadderlab/newkey.sh their@email.com`
+
+To install updates: `cd ailadderlab` then `bash update.sh`
+
 ---
 
 ## Step 1: Get your accounts and keys (about 30 min, all done in a web browser)
