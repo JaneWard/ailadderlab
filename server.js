@@ -165,7 +165,17 @@ function mock() {
 }
 
 // ---------- pages ----------
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+// Fill the product name into page titles on the server, so link previews show it too.
+import fs from 'node:fs';
+const PUB = path.join(__dirname, 'public');
+const PAGES = { '/': 'index.html', '/app': 'app.html', '/success': 'success.html', '/terms': 'terms.html', '/privacy': 'privacy.html', '/refunds': 'refunds.html' };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+app.get(Object.keys(PAGES).concat(Object.values(PAGES).map((f) => '/' + f)), (req, res) => {
+  const file = PAGES[req.path] || req.path.slice(1);
+  const html = fs.readFileSync(path.join(PUB, file), 'utf8').replaceAll('{app}', esc(APP_NAME));
+  res.type('html').send(html);
+});
+app.use(express.static(PUB, { extensions: ['html'] }));
 app.get('/health', (req, res) => res.send('ok'));
 
 app.listen(PORT, () => console.log(`${APP_NAME} running on ${BASE_URL} (port ${PORT})`));
