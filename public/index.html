@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{app}: never stuck for content again</title>
+<meta name="description" content="Type a topic, or paste a YouTube transcript, your notes or an offer. Get a Facebook hook post, a comment ladder, an X thread, a 60-second video script and two ready-to-post images in under a minute.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="field">
+    <p style="margin:0 0 10px;font-weight:600" data-cfg="appName">AI Ladder Lab</p>
+    <h1>Never stuck for content again.</h1>
+    <p>Blank page? Out of ideas? Type a topic, or paste a YouTube transcript, your notes or an offer. In under a minute you get a full set of ready-to-post content for Facebook, X, TikTok, Reels and Shorts, plus five ideas for tomorrow.</p>
+  </div>
+  <div class="side">
+    <h2 style="font-size:28px">Every time you press the button, you get:</h2>
+    <ol class="steps">
+      <li><b>A hook post</b> for Facebook that stops the scroll and sends people to the comments.</li>
+      <li><b>A 5-comment ladder</b> that teaches one step at a time, then asks for the action.</li>
+      <li><b>An X thread</b> of 6 to 8 posts.</li>
+      <li><b>A 60-second script</b> for TikTok, Reels or Shorts, with on-screen captions.</li>
+      <li><b>Two image posts</b>, whiteboard and news style, ready to save and post.</li>
+      <li><b>Five fresh ideas</b> for your next posts, so you're never back at a blank page.</li>
+    </ol>
+    <p class="big" data-cfg="price"></p>
+    <button class="go" id="buy" type="button">Get access now</button>
+    <p class="status" id="st" aria-live="polite"></p>
+    <p class="hint">Secure checkout by Stripe. Already have a key? <a href="/app">Open the app</a></p>
+  </div>
+</header>
+
+<section class="band dark"><div>
+  <h2>Why a comment ladder works</h2>
+  <div class="grid3">
+    <div><h3>The hook gets the stop</h3><p>The first line does one job: make the right person stop scrolling and wonder what comes next.</p></div>
+    <div><h3>The comments keep them</h3><p>The useful part sits in the comments. People open them to read on, and every reply and comment is activity on your post.</p></div>
+    <div><h3>The last rung asks</h3><p>After four comments of real value, the fifth makes your offer. By then the reader has a reason to say yes.</p></div>
+  </div>
+</div></section>
+
+<section class="band"><div>
+  <h2>How it works</h2>
+  <ol class="steps" style="max-width:720px">
+    <li><b>Start with anything.</b> Just a topic, like "budget meal prep" or "first-time home buyers". Or paste a YouTube transcript (on YouTube, tap <i>Show transcript</i> under the video), your own notes, or your offer.</li>
+    <li><b>Pick your audience and voice.</b> Friendly, warm, bold or calm expert. Add your call to action if you have one.</li>
+    <li><b>Press the button.</b> In about 30 seconds you have every post, script and image. Copy, save and post.</li>
+  </ol>
+</div></section>
+
+<section class="band" style="background:var(--mint);color:#0b0b0b"><div>
+  <h2>For anyone who's ever stared at a blank post</h2>
+  <div class="grid3">
+    <div><h3>Creators and influencers</h3><p>Keep posting every day, even when the ideas dry up, and turn every video you've made into a week of posts.</p></div>
+    <div><h3>Affiliate marketers</h3><p>Turn an offer into posts that teach first and sell second, without sounding like an ad.</p></div>
+    <div><h3>Business owners and coaches</h3><p>Show up online every day without hiring a social media manager or spending your evenings writing posts.</p></div>
+  </div>
+</div></section>
+
+<section class="band"><div style="max-width:760px">
+  <h2>Questions</h2>
+  <details><summary>What if I don't have a video or any notes?</summary><p>Just type a topic. It writes original posts from scratch and gives you five more ideas for next time.</p></details>
+  <details><summary>Do I need to be good with tech?</summary><p>No. If you can copy and paste, you can use it. It works on your phone or computer, and there's nothing to install.</p></details>
+  <details><summary>How many posts can I make?</summary><p>Up to <span data-cfg="dailyLimit">20</span> full sets a day. Each set is a hook post, a comment ladder, a thread, a script, two images and five new ideas.</p></details>
+  <details><summary>Will it make my posts go viral?</summary><p>No tool can promise that, and we won't. It gives you a strong structure and a fast first draft. Your topic, your audience and how often you post do the rest.</p></details>
+  <details><summary>Who owns what it writes?</summary><p>You do. Use it, edit it and post it wherever you like. Do read it over before you post: AI can get details wrong.</p></details>
+  <details><summary>Can I cancel?</summary><p>Yes, any time, in two clicks from inside the app. You keep access until the end of the period you've paid for. See our <a href="/refunds">refund policy</a>.</p></details>
+  <details><summary>I lost my licence key.</summary><p>Email <a data-mail href="#" data-cfg="contactEmail">us</a> from the address you bought with and we'll send it again.</p></details>
+</div></section>
+
+<section class="band dark" style="text-align:center"><div>
+  <h2>Your next week of posts is one topic away.</h2>
+  <p class="big" data-cfg="price" style="margin:0 0 18px"></p>
+  <button class="go" id="buy2" type="button" style="background:var(--mint);color:#0b0b0b">Get access now</button>
+</div></section>
+
+<script src="/site.js"></script>
+<script>
+{
+const st=document.getElementById('st');
+async function buy(e){
+  const b=e.currentTarget;b.disabled=true;st.textContent='Opening secure checkout…';
+  try{const r=await fetch('/api/checkout',{method:'POST'});const j=await r.json();if(j.url)location.href=j.url;else throw new Error(j.error)}
+  catch(err){st.textContent=err.message||'Could not open checkout.';b.disabled=false;st.scrollIntoView({block:'center'})}
+}
+document.getElementById('buy').addEventListener('click',buy);
+document.getElementById('buy2').addEventListener('click',buy);
+}
+</script>
+</body>
+</html>

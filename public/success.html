@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>You're in</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="wrap" style="max-width:680px">
+  <h1 style="font-size:44px">You're in.</h1>
+  <p>Here is your licence key. Save it somewhere safe: you'll need it to use the app on any device.</p>
+  <div class="key" id="key">Loading…</div>
+  <p class="status" id="st" aria-live="polite"></p>
+  <button class="ghost" id="cp" type="button">Copy key</button>
+  <a class="go" id="open" href="/app">Open the app</a>
+</main>
+<script src="/site.js"></script>
+<script>
+{
+const id=new URLSearchParams(location.search).get('session_id'),k=document.getElementById('key'),st=document.getElementById('st');
+let key='';
+async function load(tries){
+  try{const r=await fetch('/api/session-key?session_id='+encodeURIComponent(id||''));const j=await r.json();
+    if(r.ok){key=j.key;k.textContent=key;try{localStorage.setItem('ladderlab-key',key)}catch(e){}
+      document.getElementById('open').href='/app';if(j.email)st.textContent='Purchased with '+j.email;}
+    else if(r.status===402&&tries<6){setTimeout(()=>load(tries+1),2500)}
+    else{k.textContent='—';st.textContent=j.error+' If you paid, reply to your Stripe receipt and we will send your key.'}
+  }catch(e){k.textContent='—';st.textContent='Could not load your key. Refresh the page.'}
+}
+load(0);
+document.getElementById('cp').addEventListener('click',async e=>{try{await navigator.clipboard.writeText(key);e.target.textContent='Copied'}catch(err){}});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Ladder Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=Permanent+Marker&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="field">
+    <h1>Never stuck for content again.</h1>
+    <p>Type a topic, or paste a YouTube transcript, your notes or an offer, and press the button.</p>
+    <p style="font-size:14px">Getting a transcript: on YouTube, open the video description, tap <b>Show transcript</b>, then copy it all.</p>
+    <p style="font-size:14px" id="left"></p>
+  </div>
+
+  <form class="side" id="gate" hidden>
+    <h2 style="font-size:28px">Enter your licence key</h2>
+    <label>Licence key <input id="k" placeholder="LL-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters"></label>
+    <button class="go" type="submit">Unlock</button>
+    <p class="status" id="gst" aria-live="polite"></p>
+    <p class="hint">No key yet? <a href="/">Get access</a></p>
+  </form>
+
+  <form class="side" id="f" hidden>
+    <label>A topic, notes, transcript or offer
+      <textarea id="src" placeholder="Stuck? Just type a topic, like &quot;morning routines for busy mums&quot;. Or paste a video transcript, your notes or your offer."></textarea>
+    </label>
+    <div class="row">
+      <label>Who it's for <input id="aud" value="People who want to grow online"></label>
+      <label>Voice
+        <select id="voice">
+          <option>Friendly and casual</option>
+          <option>Warm and encouraging</option>
+          <option>Bold and punchy</option>
+          <option>Calm expert</option>
+        </select>
+      </label>
+    </div>
+    <label>Call to action (optional) <input id="cta" placeholder="e.g. Comment START and I'll send you the link"></label>
+    <button class="go" id="go" type="submit">Make my posts</button>
+    <p class="status" id="st" aria-live="polite"></p>
+    <p class="hint"><button class="ghost" type="button" id="manage" style="min-height:36px">Manage subscription</button> <button class="ghost" type="button" id="out" style="min-height:36px">Sign out</button></p>
+  </form>
+</header>
+
+<main class="wrap" id="res"><p class="hint" style="text-align:center;padding:30px 0">Your posts will appear here.</p></main>
+
+<script src="/site.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+const post=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong.');return j};
+let KEY=ls.get('ladderlab-key')||'', busy=false;
+const showLeft=n=>{$('left').textContent=n==null?'':`${n} generations left today.`};
+
+async function unlock(k){
+  const j=await post('/api/check-key',{key:k});KEY=k.trim().toUpperCase();ls.set('ladderlab-key',KEY);
+  $('gate').hidden=true;$('f').hidden=false;showLeft(j.left);
+}
+$('gate').addEventListener('submit',async e=>{e.preventDefault();$('gst').textContent='Checking…';try{await unlock($('k').value)}catch(err){$('gst').textContent=err.message}});
+if(KEY)unlock(KEY).catch(()=>{$('gate').hidden=false;$('k').value=KEY});else $('gate').hidden=false;
+$('out').addEventListener('click',()=>{ls.del('ladderlab-key');KEY='';$('f').hidden=true;$('gate').hidden=false;showLeft(null)});
+$('manage').addEventListener('click',async()=>{try{const j=await post('/api/portal',{key:KEY});location.href=j.url}catch(err){$('st').textContent=err.message}});
+
+const F=['src','aud','voice','cta'];
+try{const s=JSON.parse(ls.get('ladderlab-form')||'{}');for(const k of F)if(s[k])$(k).value=s[k]}catch(e){}
+for(const k of F)$(k).addEventListener('input',()=>ls.set('ladderlab-form',JSON.stringify(Object.fromEntries(F.map(k=>[k,$(k).value])))));
+
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;busy=true;$('go').disabled=true;$('st').textContent='Writing your posts… about 20–40 seconds.';
+  try{const j=await post('/api/generate',{key:KEY,src:$('src').value,aud:$('aud').value,voice:$('voice').value,cta:$('cta').value});
+    render(j.result);showLeft(j.left);$('st').textContent='Done. Tap Copy on any block.';$('res').scrollIntoView({behavior:'smooth'});}
+  catch(err){$('st').textContent=err.message}
+  finally{busy=false;$('go').disabled=false}
+});
+
+const store={};
+const block=(id,title,inner)=>`<section class="blk"><div class="bh"><h2>${title}</h2><button class="ghost copy" type="button" data-c="${id}">Copy</button></div>${inner}</section>`;
+const list=a=>`<ol class="lad">${a.map((c,i)=>`<li data-n="${i+1}">${esc(c)}</li>`).join('')}</ol>`;
+function render(r){
+  const L=Array.isArray(r.ladder)?r.ladder:[],X=Array.isArray(r.x_thread)?r.x_thread:[],s=r.script||{};
+  store.hook=r.hook_post||'';
+  store.ladder=L.map((c,i)=>`Comment ${i+1}:\n${c}`).join('\n\n');
+  store.x=X.map((t,i)=>`${i+1}/ ${t}`).join('\n\n');
+  store.script=`HOOK: ${s.hook||''}\n\n${s.body||''}\n\nCLOSE: ${s.cta||''}\n\nON-SCREEN TEXT:\n${(s.on_screen||[]).map(t=>'• '+t).join('\n')}`;
+  store.img=r.image_prompt||'';
+  store.ideas=(r.next_ideas||[]).map((t,i)=>`${i+1}. ${t}`).join('\n');
+  $('res').innerHTML=
+    block('hook','Hook post',`<p class="txt">${esc(store.hook)}</p>`)+
+    block('ladder','Comment ladder',list(L))+
+    block('x','X thread',list(X))+
+    block('script','60-second script',`<p class="txt">${esc(store.script)}</p>`)+
+    `<section class="blk"><div class="bh"><h2>Image posts</h2></div><div class="imgs">
+      <figure><img id="wb" alt="Whiteboard-style image post"><figcaption>Whiteboard style. Long-press or right-click to save.</figcaption></figure>
+      <figure><img id="nw" alt="News-style image post"><figcaption>News style. Long-press or right-click to save.</figcaption></figure>
+    </div></section>`+
+    block('img','Photo prompt for an AI image tool',`<p class="txt">${esc(store.img)}</p>`)+
+    block('ideas','Stuck for tomorrow? 5 more ideas',list(r.next_ideas||[]));
+  draw(r.whiteboard||{},r.news||{});
+}
+$('res').addEventListener('click',async e=>{
+  const b=e.target.closest('.copy');if(!b)return;
+  try{await navigator.clipboard.writeText(store[b.dataset.c]||'');b.textContent='Copied';b.classList.add('ok');setTimeout(()=>{b.textContent='Copy';b.classList.remove('ok')},1600)}catch(err){b.textContent='Select and copy'}
+});
+
+function wrap(x,t,w){const ws=String(t).split(/\s+/),out=[];let l='';for(const v of ws){const n=l?l+' '+v:v;if(x.measureText(n).width>w&&l){out.push(l);l=v}else l=n}if(l)out.push(l);return out}
+async function draw(wb,nw){
+  try{await Promise.all(['84px "Permanent Marker"','700 96px Oswald','600 44px Oswald'].map(f=>document.fonts.load(f)))}catch(e){}
+  const S=1080;let c=document.createElement('canvas');c.width=c.height=S;let x=c.getContext('2d'),y;
+  x.fillStyle='#fbfbf8';x.fillRect(0,0,S,S);x.strokeStyle='#cfcfcf';x.lineWidth=18;x.strokeRect(9,9,S-18,S-18);
+  x.fillStyle='#111';x.font='84px "Permanent Marker", cursive';y=170;
+  for(const l of wrap(x,wb.title||'',S-160)){x.fillText(l,80,y);y+=96}
+  x.strokeStyle='#1b9e5a';x.lineWidth=8;x.beginPath();x.moveTo(80,y-50);x.quadraticCurveTo(S/2,y-30,S-120,y-55);x.stroke();y+=50;
+  const cols=['#c0392b','#1d5fbf','#111','#1b9e5a','#8a3fb8'];
+  (wb.points||[]).slice(0,5).forEach((p,i)=>{x.fillStyle=cols[i%5];x.font='60px "Permanent Marker", cursive';x.fillText('→',80,y);for(const l of wrap(x,p,S-260)){x.fillText(l,170,y);y+=72}y+=34});
+  $('wb').src=c.toDataURL('image/png');
+  c=document.createElement('canvas');c.width=c.height=S;x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,S);g.addColorStop(0,'#141a24');g.addColorStop(1,'#05070a');x.fillStyle=g;x.fillRect(0,0,S,S);
+  x.fillStyle='#d6121f';x.fillRect(0,120,S,120);x.fillStyle='#fff';x.font='700 76px Oswald, sans-serif';x.fillText(String(nw.kicker||'BREAKING').toUpperCase(),60,208);
+  x.font='700 96px Oswald, sans-serif';y=400;for(const l of wrap(x,String(nw.headline||'').toUpperCase(),S-120).slice(0,5)){x.fillText(l,60,y);y+=108}
+  x.fillStyle='#ffd400';x.fillRect(60,y-20,140,10);x.fillStyle='#d9dde3';x.font='600 44px Oswald, sans-serif';y+=50;
+  for(const l of wrap(x,nw.sub||'',S-120).slice(0,3)){x.fillText(l,60,y);y+=58}
+  x.fillStyle='#d6121f';x.fillRect(0,S-90,S,90);x.fillStyle='#fff';x.font='600 40px Oswald, sans-serif';x.fillText('MORE IN THE COMMENTS ↓',60,S-32);
+  $('nw').src=c.toDataURL('image/png');
+}
+}
+</script>
+</body>
+</html>

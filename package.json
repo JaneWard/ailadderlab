@@ -1,0 +1,19 @@
+{
+  "name": "ladder-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turn a video transcript, notes or an offer into a hook post, comment ladder, X thread, 60-second script and image posts. Sold with Stripe licence keys.",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "key": "node admin.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "better-sqlite3": "^11.7.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "stripe": "^17.5.0"
+  }
+}
