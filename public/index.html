@@ -14,6 +14,10 @@
     <p style="margin:0 0 10px;font-weight:600" data-cfg="appName">AI Ladder Lab</p>
     <h1>Never stuck for content again.</h1>
     <p>Blank page? Out of ideas? Type a topic, or paste a YouTube transcript, your notes or an offer. In under a minute you get a full set of ready-to-post content for Facebook, X, TikTok, Reels and Shorts, plus five ideas for tomorrow.</p>
+    <figure id="vslBox" style="margin:24px 0 0;max-width:640px">
+      <video id="vsl" src="/media/vsl.mp4" controls playsinline preload="metadata" style="width:100%;aspect-ratio:16/9;border-radius:14px;background:#0b0b0b;display:block"></video>
+      <figcaption style="font-size:14px;margin-top:8px">Watch: how it works in 75 seconds</figcaption>
+    </figure>
   </div>
   <div class="side">
     <h2 style="font-size:28px">Every time you press the button, you get:</h2>
@@ -77,6 +81,7 @@
 </div></section>
 
 <script src="/site.js"></script>
+<script>{const v=document.getElementById('vsl');v.addEventListener('error',()=>{document.getElementById('vslBox').hidden=true})}</script>
 <script>
 {
 const st=document.getElementById('st');

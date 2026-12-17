@@ -356,6 +356,8 @@ app.get(Object.keys(PAGES).concat(Object.values(PAGES).map((f) => '/' + f)), (re
   const html = fs.readFileSync(path.join(PUB, file), 'utf8').replaceAll('{app}', esc(appName()));
   res.type('html').send(html);
 });
+// Videos and other media you add live in the data folder, so updates never delete them.
+app.use('/media', express.static(path.join(process.env.DATA_DIR || './data', 'media'), { maxAge: '7d' }));
 app.use(express.static(PUB, { extensions: ['html'] }));
 app.get('/health', (req, res) => res.send('ok'));
 
